@@ -4,15 +4,22 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	//"encoding/json"
-	//"net/http"
+
+	"github.com/misiuwielki/PokeGOdex/internal/pokeapi"
 )
 
 type cliCommand struct {
 	name        string
 	description string
-	callback    func() error
+	callback    func(config *ConfigStruct) error
 }
+
+type ConfigStruct struct {
+	previous string
+	next     string
+}
+
+var offset = "0"
 
 func getCommands() map[string]cliCommand {
 	return map[string]cliCommand{
@@ -39,13 +46,13 @@ func getCommands() map[string]cliCommand {
 	}
 }
 
-func commandExit() error {
+func commandExit(config *ConfigStruct) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 	return nil
 }
 
-func commandHelp() error {
+func commandHelp(config *ConfigStruct) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
@@ -56,16 +63,39 @@ func commandHelp() error {
 	return nil
 }
 
-func commandMap() error {
-
+func commandMap(config *ConfigStruct) error {
+	var url string
+	url = config.next
+	if config.next == "" {
+		url = "https://pokeapi.co/api/v2/location-area/?offset=0&limit=20"
+	}
+	data := pokeapi.FetchLocations(url)
+	config.next = data.Next
+	config.previous = data.Previous
+	for _, location := range data.Results {
+		fmt.Println(location.Name)
+	}
 	return nil
 }
 
-func commandMapb() error {
+func commandMapb(config *ConfigStruct) error {
+	var url string
+	url = config.previous
+	if config.previous == "" {
+		fmt.Println("you're on the first page")
+		return nil
+	}
+	data := pokeapi.FetchLocations(url)
+	config.next = data.Next
+	config.previous = data.Previous
+	for _, location := range data.Results {
+		fmt.Println(location.Name)
+	}
 	return nil
 }
 
 func main() {
+	config := &ConfigStruct{}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
@@ -75,9 +105,9 @@ func main() {
 		command := cleanedInput[0]
 		commandS, ok := getCommands()[command]
 		if ok {
-			commandS.callback()
+			commandS.callback(config)
 		} else {
-			fmt.Println("Unknown command")
+			fmt.Println("Unknown command. Type help for list of commands")
 		}
 	}
 }
